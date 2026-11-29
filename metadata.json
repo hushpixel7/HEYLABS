@@ -1,0 +1,6 @@
+{
+  "name": "HEY LABS",
+  "description": "HEY LABS expressive AI voice studio featuring 27 creator, narrator, and iconic voices with automatic expressive script tagging and studio-grade speech synthesis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

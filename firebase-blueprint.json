@@ -1,0 +1,309 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated user account, auth provider metadata, monthly credit balance, word usage, and last recorded IP.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth user UID matching document ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "User email address."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Display name."
+        },
+        "authProvider": {
+          "type": "string",
+          "enum": ["google.com", "password"],
+          "description": "Authentication method used by the account."
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["unlimited_free", "none", "starter", "pro"],
+          "description": "Active subscription tier."
+        },
+        "creditsRemaining": {
+          "type": "integer",
+          "description": "Remaining monthly credits for speech synthesis."
+        },
+        "creditsLimit": {
+          "type": "integer",
+          "description": "Monthly credit allowance for the active tier."
+        },
+        "wordsUsed": {
+          "type": "integer",
+          "description": "Cumulative spoken words synthesized by this account."
+        },
+        "lastIp": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Last observed client IP address."
+        },
+        "isBanned": {
+          "type": "boolean",
+          "description": "Whether this account is blocked by admin."
+        },
+        "lastPaymentId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Most recent atomic subscription payment receipt ID."
+        },
+        "billingCycleEnd": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "ISO-8601 end timestamp of the current monthly billing cycle."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-update timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "authProvider",
+        "plan",
+        "creditsRemaining",
+        "creditsLimit",
+        "wordsUsed",
+        "lastIp",
+        "isBanned",
+        "lastPaymentId",
+        "billingCycleEnd",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SubscriptionPayment": {
+      "title": "SubscriptionPayment",
+      "description": "Immutable subscription activation receipt via Stripe or verified NayaPay transfer.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["starter", "pro"],
+          "description": "Purchased monthly plan."
+        },
+        "amountUsd": {
+          "type": "number",
+          "description": "Monthly plan charge in USD (1 or 11.99)."
+        },
+        "creditsGranted": {
+          "type": "integer",
+          "description": "Monthly credits granted (30000 for starter, 90 for pro)."
+        },
+        "method": {
+          "type": "string",
+          "enum": ["stripe", "nayapay"],
+          "description": "Payment rail used for activation."
+        },
+        "reference": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Stripe checkout session ID or NayaPay transaction ID."
+        },
+        "cardLast4": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 4,
+          "pattern": "^[0-9]{4}$",
+          "description": "Last 4 digits of payment card or wallet."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active"],
+          "description": "Payment activation status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "userId",
+        "plan",
+        "amountUsd",
+        "creditsGranted",
+        "method",
+        "reference",
+        "cardLast4",
+        "status",
+        "createdAt"
+      ]
+    },
+    "PaymentRequest": {
+      "title": "PaymentRequest",
+      "description": "User-submitted NayaPay transfer verification request to wallet 03035265794 awaiting admin approval.",
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique request document ID."
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the paying user."
+        },
+        "userEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "Email of the paying user."
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["starter", "pro"],
+          "description": "Requested monthly plan."
+        },
+        "amountUsd": {
+          "type": "number",
+          "description": "Requested plan USD amount (1 or 11.99)."
+        },
+        "creditsGranted": {
+          "type": "integer",
+          "description": "Credits to grant on approval (30000 or 90)."
+        },
+        "method": {
+          "type": "string",
+          "enum": ["nayapay"],
+          "description": "Manual transfer rail."
+        },
+        "targetNumber": {
+          "type": "string",
+          "maxLength": 24,
+          "description": "Recipient NayaPay wallet number (03035265794)."
+        },
+        "senderNumber": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 24,
+          "description": "Sender NayaPay mobile number."
+        },
+        "tid": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 80,
+          "description": "NayaPay transaction reference ID."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"],
+          "description": "Verification workflow state."
+        },
+        "reviewedBy": {
+          "type": "string",
+          "maxLength": 254,
+          "description": "Admin email that approved or rejected the transfer."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-update timestamp."
+        }
+      },
+      "required": [
+        "requestId",
+        "userId",
+        "userEmail",
+        "plan",
+        "amountUsd",
+        "creditsGranted",
+        "method",
+        "targetNumber",
+        "senderNumber",
+        "tid",
+        "status",
+        "reviewedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BannedIp": {
+      "title": "BannedIp",
+      "description": "IP address blocked by the administrator for anti-phishing and abuse prevention.",
+      "type": "object",
+      "properties": {
+        "ipKey": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Sanitized document ID for the IP."
+        },
+        "ipAddress": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Raw IPv4 or IPv6 address."
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Reason recorded by admin."
+        },
+        "bannedBy": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "Admin email that issued the ban."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["ipKey", "ipAddress", "reason", "bannedBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account, monthly credit balance, word usage, and last IP."
+    },
+    "/users/{userId}/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/SubscriptionPayment" },
+      "description": "Immutable monthly subscription activation receipts for a user."
+    },
+    "/paymentRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/PaymentRequest" },
+      "description": "Pending and reviewed NayaPay payment verification requests."
+    },
+    "/bannedIps/{ipKey}": {
+      "schema": { "$ref": "#/entities/BannedIp" },
+      "description": "Admin-managed IP address ban list."
+    }
+  }
+}

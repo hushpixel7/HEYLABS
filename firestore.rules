@@ -1,0 +1,515 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAuthenticated() {
+      return request.auth != null
+        && (
+          request.auth.token.email_verified == true
+          || request.auth.token.firebase.sign_in_provider == 'password'
+        );
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'hushpixel7@gmail.com';
+    }
+
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll([
+        'uid',
+        'email',
+        'displayName',
+        'authProvider',
+        'plan',
+        'creditsRemaining',
+        'creditsLimit',
+        'wordsUsed',
+        'lastIp',
+        'isBanned',
+        'lastPaymentId',
+        'billingCycleEnd',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid',
+        'email',
+        'displayName',
+        'authProvider',
+        'plan',
+        'creditsRemaining',
+        'creditsLimit',
+        'wordsUsed',
+        'lastIp',
+        'isBanned',
+        'lastPaymentId',
+        'billingCycleEnd',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.uid is string
+      && data.uid == userId
+      && data.uid.size() >= 1
+      && data.uid.size() <= 128
+      && data.email is string
+      && data.email.size() >= 3
+      && data.email.size() <= 254
+      && data.displayName is string
+      && data.displayName.size() <= 120
+      && data.authProvider in ['google.com', 'password']
+      && data.plan in ['unlimited_free', 'none', 'starter', 'pro']
+      && data.creditsRemaining is int
+      && data.creditsRemaining >= 0
+      && data.creditsRemaining <= 1000000
+      && data.creditsLimit is int
+      && data.creditsLimit >= 0
+      && data.creditsLimit <= 1000000
+      && data.creditsRemaining <= data.creditsLimit
+      && data.wordsUsed is int
+      && data.wordsUsed >= 0
+      && data.wordsUsed <= 100000000
+      && data.lastIp is string
+      && data.lastIp.size() <= 64
+      && data.isBanned is bool
+      && data.lastPaymentId is string
+      && data.lastPaymentId.size() <= 128
+      && data.billingCycleEnd is string
+      && data.billingCycleEnd.size() <= 40
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isLegacyUserSchema(data) {
+      return !(
+        data.keys().hasAll([
+          'uid',
+          'email',
+          'displayName',
+          'authProvider',
+          'plan',
+          'creditsRemaining',
+          'creditsLimit',
+          'wordsUsed',
+          'lastIp',
+          'isBanned',
+          'lastPaymentId',
+          'billingCycleEnd',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'authProvider',
+          'plan',
+          'creditsRemaining',
+          'creditsLimit',
+          'wordsUsed',
+          'lastIp',
+          'isBanned',
+          'lastPaymentId',
+          'billingCycleEnd',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.createdAt is timestamp
+      );
+    }
+
+    function isValidPaymentReceipt(data, userId) {
+      return data.keys().hasAll([
+        'userId',
+        'plan',
+        'amountUsd',
+        'creditsGranted',
+        'method',
+        'reference',
+        'cardLast4',
+        'status',
+        'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'userId',
+        'plan',
+        'amountUsd',
+        'creditsGranted',
+        'method',
+        'reference',
+        'cardLast4',
+        'status',
+        'createdAt'
+      ])
+      && data.userId is string
+      && data.userId == userId
+      && (data.userId == request.auth.uid || isAdmin())
+      && data.userId.size() >= 1
+      && data.userId.size() <= 128
+      && data.method in ['stripe', 'nayapay']
+      && data.reference is string
+      && data.reference.size() >= 1
+      && data.reference.size() <= 128
+      && data.cardLast4 is string
+      && data.cardLast4.size() == 4
+      && data.cardLast4.matches('^[0-9]{4}$')
+      && data.status == 'active'
+      && data.createdAt is timestamp
+      && data.createdAt == request.time
+      && (
+        (data.plan == 'starter' && data.amountUsd == 1 && data.creditsGranted == 30000)
+        || (data.plan == 'pro' && data.amountUsd == 11.99 && data.creditsGranted == 90)
+      );
+    }
+
+    function isValidPaymentRequest(data, requestId) {
+      return data.keys().hasAll([
+        'requestId',
+        'userId',
+        'userEmail',
+        'plan',
+        'amountUsd',
+        'creditsGranted',
+        'method',
+        'targetNumber',
+        'senderNumber',
+        'tid',
+        'status',
+        'reviewedBy',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'requestId',
+        'userId',
+        'userEmail',
+        'plan',
+        'amountUsd',
+        'creditsGranted',
+        'method',
+        'targetNumber',
+        'senderNumber',
+        'tid',
+        'status',
+        'reviewedBy',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.requestId is string
+      && data.requestId == requestId
+      && data.requestId.size() >= 1
+      && data.requestId.size() <= 128
+      && data.userId is string
+      && data.userId.size() >= 1
+      && data.userId.size() <= 128
+      && data.userEmail is string
+      && data.userEmail.size() >= 3
+      && data.userEmail.size() <= 254
+      && data.method == 'nayapay'
+      && data.targetNumber is string
+      && data.targetNumber == '03035265794'
+      && data.senderNumber is string
+      && data.senderNumber.size() >= 7
+      && data.senderNumber.size() <= 24
+      && data.tid is string
+      && data.tid.size() >= 4
+      && data.tid.size() <= 80
+      && data.status in ['pending', 'approved', 'rejected']
+      && data.reviewedBy is string
+      && data.reviewedBy.size() <= 254
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp
+      && (
+        (data.plan == 'starter' && data.amountUsd == 1 && data.creditsGranted == 30000)
+        || (data.plan == 'pro' && data.amountUsd == 11.99 && data.creditsGranted == 90)
+      );
+    }
+
+    function isValidBannedIp(data, ipKey) {
+      return data.keys().hasAll(['ipKey', 'ipAddress', 'reason', 'bannedBy', 'createdAt'])
+        && data.keys().hasOnly(['ipKey', 'ipAddress', 'reason', 'bannedBy', 'createdAt'])
+        && data.ipKey is string
+        && data.ipKey == ipKey
+        && data.ipKey.size() >= 1
+        && data.ipKey.size() <= 128
+        && data.ipAddress is string
+        && data.ipAddress.size() >= 3
+        && data.ipAddress.size() <= 64
+        && data.reason is string
+        && data.reason.size() <= 200
+        && data.bannedBy is string
+        && data.bannedBy == 'hushpixel7@gmail.com'
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().email == request.auth.token.email
+        && incoming().lastPaymentId == ''
+        && incoming().wordsUsed == 0
+        && incoming().isBanned == false
+        && (
+          (isAdmin()
+            && incoming().plan == 'unlimited_free'
+            && incoming().creditsRemaining == 1000000
+            && incoming().creditsLimit == 1000000)
+          || (!isAdmin()
+            && incoming().plan == 'none'
+            && incoming().creditsRemaining == 0
+            && incoming().creditsLimit == 0)
+        );
+
+      allow update: if isValidId(userId)
+        && (isOwner(userId) || isAdmin())
+        && isValidUserAccount(incoming(), userId)
+        && (!('uid' in existing()) || incoming().uid == existing().uid)
+        && (!('email' in existing()) || incoming().email == existing().email)
+        && (
+          ('createdAt' in existing() && existing().createdAt is timestamp)
+            ? incoming().createdAt == existing().createdAt
+            : incoming().createdAt == request.time
+        )
+        && incoming().updatedAt == request.time
+        && (
+          // Action 0: Legacy schema migration (backfill missing fields or strip deprecated legacy fields once)
+          (isLegacyUserSchema(existing())
+            && isOwner(userId)
+            && (
+              (isAdmin()
+                && incoming().plan == 'unlimited_free'
+                && incoming().creditsRemaining == 1000000
+                && incoming().creditsLimit == 1000000
+                && incoming().isBanned == false
+                && (!('wordsUsed' in existing()) || incoming().wordsUsed == existing().wordsUsed))
+              || (!isAdmin()
+                && (
+                  ('isBanned' in existing() && existing().isBanned is bool)
+                    ? incoming().isBanned == existing().isBanned
+                    : incoming().isBanned == false
+                )
+                && (
+                  ('plan' in existing() && existing().plan in ['none', 'starter', 'pro'])
+                    ? incoming().plan == existing().plan
+                    : incoming().plan == 'none'
+                )
+                && (
+                  ('creditsRemaining' in existing() && existing().creditsRemaining is int && existing().creditsRemaining >= 0)
+                    ? incoming().creditsRemaining == existing().creditsRemaining
+                    : incoming().creditsRemaining == 0
+                )
+                && (
+                  ('creditsLimit' in existing() && existing().creditsLimit is int && existing().creditsLimit >= incoming().creditsRemaining)
+                    ? incoming().creditsLimit == existing().creditsLimit
+                    : incoming().creditsLimit == incoming().creditsRemaining
+                )
+                && (
+                  ('wordsUsed' in existing() && existing().wordsUsed is int && existing().wordsUsed >= 0)
+                    ? incoming().wordsUsed == existing().wordsUsed
+                    : incoming().wordsUsed == 0
+                )
+                && (!('lastPaymentId' in existing()) || incoming().lastPaymentId == existing().lastPaymentId))
+            ))
+          // Action 1: Admin unlimited free sync, ban moderation, or NayaPay plan approval
+          || (isAdmin()
+            && !isLegacyUserSchema(existing())
+            && (
+              (incoming().uid == request.auth.uid
+                && incoming().plan == 'unlimited_free'
+                && incoming().creditsRemaining == 1000000
+                && incoming().creditsLimit == 1000000
+                && incoming().isBanned == false
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'displayName',
+                  'authProvider',
+                  'plan',
+                  'creditsRemaining',
+                  'creditsLimit',
+                  'lastIp',
+                  'billingCycleEnd',
+                  'updatedAt'
+                ]))
+              || (incoming().uid != request.auth.uid
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'isBanned',
+                  'updatedAt'
+                ]))
+              || (incoming().uid != request.auth.uid
+                && isValidId(incoming().lastPaymentId)
+                && incoming().lastPaymentId != existing().lastPaymentId
+                && existsAfter(/databases/$(database)/documents/users/$(userId)/payments/$(incoming().lastPaymentId))
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'plan',
+                  'creditsRemaining',
+                  'creditsLimit',
+                  'lastPaymentId',
+                  'billingCycleEnd',
+                  'updatedAt'
+                ])
+                && (
+                  (incoming().plan == 'starter'
+                    && incoming().creditsLimit == 30000
+                    && incoming().creditsRemaining == 30000)
+                  || (incoming().plan == 'pro'
+                    && incoming().creditsLimit == 90
+                    && incoming().creditsRemaining == 90)
+                ))
+            ))
+          // Action 2: Deduct credits & increment wordsUsed after speech generation (non-banned only)
+          || (!isAdmin()
+            && !isLegacyUserSchema(existing())
+            && existing().isBanned == false
+            && incoming().isBanned == false
+            && existing().plan in ['starter', 'pro']
+            && incoming().plan == existing().plan
+            && incoming().creditsLimit == existing().creditsLimit
+            && incoming().lastPaymentId == existing().lastPaymentId
+            && incoming().creditsRemaining < existing().creditsRemaining
+            && incoming().creditsRemaining >= 0
+            && incoming().wordsUsed >= existing().wordsUsed
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'creditsRemaining',
+              'wordsUsed',
+              'updatedAt'
+            ]))
+          // Action 3: Atomic Stripe subscription activation bound to a verified payment receipt
+          || (!isAdmin()
+            && !isLegacyUserSchema(existing())
+            && existing().isBanned == false
+            && incoming().isBanned == false
+            && isValidId(incoming().lastPaymentId)
+            && incoming().lastPaymentId != existing().lastPaymentId
+            && existsAfter(/databases/$(database)/documents/users/$(userId)/payments/$(incoming().lastPaymentId))
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'plan',
+              'creditsRemaining',
+              'creditsLimit',
+              'lastPaymentId',
+              'billingCycleEnd',
+              'updatedAt'
+            ])
+            && (
+              (incoming().plan == 'starter'
+                && incoming().creditsLimit == 30000
+                && incoming().creditsRemaining == 30000)
+              || (incoming().plan == 'pro'
+                && incoming().creditsLimit == 90
+                && incoming().creditsRemaining == 90)
+            ))
+          // Action 4: Session IP & provider sync on sign-in
+          || (!isLegacyUserSchema(existing())
+            && incoming().isBanned == existing().isBanned
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName',
+              'authProvider',
+              'lastIp',
+              'updatedAt'
+            ]))
+        );
+
+      allow delete: if false;
+
+      match /payments/{paymentId} {
+        allow get: if isValidId(userId)
+          && isValidId(paymentId)
+          && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId)
+          && (isOwner(userId) || isAdmin())
+          && resource.data.userId == userId;
+
+        allow create: if isValidId(userId)
+          && isValidId(paymentId)
+          && (
+            (isOwner(userId) && incoming().method == 'stripe')
+            || (isAdmin() && incoming().method == 'nayapay')
+          )
+          && isValidPaymentReceipt(incoming(), userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && getAfter(/databases/$(database)/documents/users/$(userId)).data.plan == incoming().plan
+          && getAfter(/databases/$(database)/documents/users/$(userId)).data.lastPaymentId == paymentId;
+
+        allow update, delete: if false;
+      }
+    }
+
+    match /paymentRequests/{requestId} {
+      allow get: if isValidId(requestId)
+        && (isAdmin() || (isAuthenticated() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+
+      allow create: if isValidId(requestId)
+        && isAuthenticated()
+        && isValidPaymentRequest(incoming(), requestId)
+        && incoming().userId == request.auth.uid
+        && incoming().userEmail == request.auth.token.email
+        && incoming().status == 'pending'
+        && incoming().reviewedBy == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(requestId)
+        && isAdmin()
+        && existing().status == 'pending'
+        && isValidPaymentRequest(incoming(), requestId)
+        && incoming().userId == existing().userId
+        && incoming().userEmail == existing().userEmail
+        && incoming().plan == existing().plan
+        && incoming().amountUsd == existing().amountUsd
+        && incoming().creditsGranted == existing().creditsGranted
+        && incoming().method == existing().method
+        && incoming().targetNumber == existing().targetNumber
+        && incoming().senderNumber == existing().senderNumber
+        && incoming().tid == existing().tid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().status in ['approved', 'rejected']
+        && incoming().reviewedBy == 'hushpixel7@gmail.com'
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'reviewedBy',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    match /bannedIps/{ipKey} {
+      allow get: if isValidId(ipKey) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(ipKey)
+        && isAdmin()
+        && isValidBannedIp(incoming(), ipKey);
+      allow delete: if isValidId(ipKey) && isAdmin();
+      allow update: if false;
+    }
+  }
+}
