@@ -1,7 +1,6 @@
 # HEY LABS — AI Voice Studio
 
-**HEY LABS** is a multi-voice AI Text-to-Speech studio featuring **27 studio voices**, automatic expressive `[tag]` directing, **Voice Gallery** demos, **WAV** audio downloads, Google + Email/Password sign-in, **Stripe Checkout** + **NayaPay (`03035265794`)** billing, and an Admin IP moderation console.
-
+**HEY LABS** is a multi-voice AI Text-to-Speech studio featuring **27 studio voices**, automatic expressive `[tag]` directing, **Voice 
 ---
 
 ## Quick Start (Download from GitHub & Run Locally)
@@ -62,7 +61,5 @@ Open **Firebase Console** (`gen-lang-client-0931069899`) → **Authentication** 
 ---
 
 ## Admin & Payments
-- **Free Unlimited Owner & Admin Console:** `hushpixel7@gmail.com` (Google Sign-In)
 - **Plans:** Starter (`$1.00/mo · 30,000 credits`) & Pro (`$11.99/mo · 90 credits`)
-- **Payment Methods:** International **Stripe Checkout** (`STRIPE_SECRET_KEY`) and direct **NayaPay (`03035265794`)** transfer verification inside **HEY LABS Admin**
 - **SEO Endpoints:** `/robots.txt` and `/sitemap.xml` are served automatically
